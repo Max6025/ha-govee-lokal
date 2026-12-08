@@ -306,3 +306,18 @@ async def test_gleiche_bewegung_nur_einmal_weihnachtliches_bleibt(hass: HomeAssi
     hass.config_entries.async_update_entry(entry, options={"api_key": "", "ausduennen": False})
     await hass.async_block_till_done()
     assert len(hass.states.get(LICHT).attributes["effect_list"]) == 9
+
+
+async def test_blinkmuster_geht_lokal(hass: HomeAssistant, lampe, aioclient_mock) -> None:
+    await _aufbau(hass, aioclient_mock)
+    await hass.services.async_call(DOMAIN, "blinkmuster", {"entity_id": LICHT, "reihen": [1, 2, 3], "farbe": [255, 0, 0], "grundfarbe": [255, 170, 90], "grund_helligkeit": 50}, blocking=True)
+    cmd, daten = lampe.befehle[-1]
+    assert cmd == "ptReal"
+    block = pakete.blinkmuster([0, 1, 2], (255, 0, 0), (255, 170, 90), 50, 50)
+    assert daten["command"] == pakete.als_base64(pakete.szene(pakete.CODE_EIGENES_BILD, block, "H6022"))
+    roh = __import__("base64").b64decode(block)
+    assert roh[:7] == bytes([0x41, 255, 170, 90, 50, 0, 1])          # Grundfarbe und ihre Helligkeit
+    assert roh[13] == 36 and list(roh[17:53]) == list(range(36))    # drei Reihen zu zwoelf LEDs
+    assert hass.states.get(LICHT).attributes["effect"] == "Blinkmuster"
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(DOMAIN, "blinkmuster", {"entity_id": LICHT, "reihen": [12]}, blocking=True)

@@ -33,6 +33,18 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
         },
         "async_segmente_setzen",
     )
+    farbe = vol.All(vol.Coerce(tuple), vol.ExactSequence((cv.byte, cv.byte, cv.byte)))
+    plattform.async_register_entity_service(
+        "blinkmuster",
+        {
+            vol.Required("reihen"): vol.All(cv.ensure_list, [vol.Coerce(int)]),
+            vol.Optional("farbe", default=(255, 0, 0)): farbe,
+            vol.Optional("grundfarbe", default=(255, 170, 90)): farbe,
+            vol.Optional("grund_helligkeit", default=50): vol.All(vol.Coerce(int), vol.Range(min=1, max=100)),
+            vol.Optional("tempo", default=50): vol.All(vol.Coerce(int), vol.Range(min=1, max=100)),
+        },
+        "async_blinkmuster",
+    )
 
 
 # Modelle, bei denen Segment 1 unten sitzt und das letzte oben (an der Lampe nachgesehen)
@@ -112,6 +124,11 @@ class Lampe(GoveeEntity, LightEntity):
 
     async def async_segmente_setzen(self, segmente: list[int], rgb_color: tuple[int, int, int]) -> None:
         await self.geraet.segmente_setzen(segmente, rgb_color)
+
+    async def async_blinkmuster(self, reihen, farbe, grundfarbe, grund_helligkeit, tempo) -> None:
+        if not self.geraet.an:
+            await self.geraet.schalten(True)
+        await self.geraet.blinkmuster(reihen, farbe, grundfarbe, grund_helligkeit, tempo)
 
 
 class Segment(GoveeEntity, LightEntity):

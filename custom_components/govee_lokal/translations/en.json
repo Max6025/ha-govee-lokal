@@ -62,6 +62,32 @@
           "description": "Red, green, blue (0–255); [0, 0, 0] turns the segments dark."
         }
       }
+    },
+    "blinkmuster": {
+      "name": "Blink pattern",
+      "description": "Local: steady base colour with whole LED rows blinking in one colour (H6022: 11 rows).",
+      "fields": {
+        "reihen": {
+          "name": "Rows",
+          "description": "Row numbers, counted from 1."
+        },
+        "farbe": {
+          "name": "Blink colour",
+          "description": "Red, green, blue."
+        },
+        "grundfarbe": {
+          "name": "Base colour",
+          "description": "Colour of the rest of the lamp."
+        },
+        "grund_helligkeit": {
+          "name": "Base brightness",
+          "description": "In percent."
+        },
+        "tempo": {
+          "name": "Tempo",
+          "description": "1 slow to 100 fast."
+        }
+      }
     }
   }
 }

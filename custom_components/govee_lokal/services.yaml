@@ -14,3 +14,31 @@ segmente_setzen:
       example: "[255, 0, 0]"
       selector:
         color_rgb: {}
+
+blinkmuster:
+  target:
+    entity:
+      integration: govee_lokal
+      domain: light
+  fields:
+    reihen:
+      required: true
+      example: "[1, 2, 3]"
+      selector:
+        object: {}
+    farbe:
+      example: "[255, 0, 0]"
+      selector:
+        color_rgb: {}
+    grundfarbe:
+      example: "[255, 170, 90]"
+      selector:
+        color_rgb: {}
+    grund_helligkeit:
+      default: 50
+      selector:
+        number: {min: 1, max: 100, unit_of_measurement: "%"}
+    tempo:
+      default: 50
+      selector:
+        number: {min: 1, max: 100}

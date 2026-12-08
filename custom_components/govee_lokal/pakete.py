@@ -68,5 +68,30 @@ def szene(code: int, parameter_b64: str = "", sku: str = "") -> list[bytes]:
     return pakete
 
 
+REIHEN, SPALTEN = 11, 12          # LEDs der H6022: Nummer = Reihe * 12 + Spalte
+
+
+def blinkmuster(reihen: list[int], farbe: tuple[int, int, int], grund: tuple[int, int, int],
+                grund_helligkeit: int = 50, tempo: int = 50) -> str:
+    """Ein eigenes Bild als Szenen-Parameterblock (H6022): ruhige Grundfarbe, darauf blinken ganze Reihen.
+
+    Aufbau wie bei Govees eigenen Szenen: 0x41, Grundfarbe, ihre Helligkeit, eine Schicht mit den LEDs
+    der Reihen in ``farbe`` und der Bewegungsart 0 (an der Lampe gesehen: blinkt), volle Helligkeit.
+    """
+    leds = [r * SPALTEN + s for r in sorted(set(reihen)) if 0 <= r < REIHEN for s in range(SPALTEN)]
+    if not leds:
+        raise ValueError("keine gueltige Reihe")
+    koerper = bytes([1, len(leds), *farbe, *leds])
+    schicht = bytes([0x03]) + len(koerper).to_bytes(2, "little") + koerper
+    schicht += bytes([max(1, min(100, tempo)), 0x64, 0x00, 0x00, 0x01, 0xFF, 0xFF, 0, 0, 0, 0])
+    roh = bytes([0x41, *grund, max(1, min(100, grund_helligkeit)), 0x00, 0x01])
+    roh += len(schicht).to_bytes(2, "little") + schicht
+    return base64.b64encode(roh).decode()
+
+
+# Code einer Govee-Szene, die aus stehenden Bildern besteht - mit ihm wird ein eigenes Bild abgeschickt
+CODE_EIGENES_BILD = 21785
+
+
 def als_base64(pakete: list[bytes]) -> list[str]:
     return [base64.b64encode(p).decode() for p in pakete]

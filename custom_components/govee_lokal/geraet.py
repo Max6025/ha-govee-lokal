@@ -379,6 +379,18 @@ class Geraet:
             raise HomeAssistantError(f"Den Effekt „{name}“ kennt die Lampe nicht")
         self._effekt_merken(name)
 
+    async def blinkmuster(self, reihen: list[int], farbe: RGB, grund: RGB, grund_helligkeit: int, tempo: int) -> None:
+        """Lokal: ruhige Grundfarbe, darauf blinken ganze LED-Reihen (gezaehlt ab 1) in einer Farbe."""
+        try:
+            block = pakete.blinkmuster([int(r) - 1 for r in reihen], tuple(farbe), tuple(grund), int(grund_helligkeit), int(tempo))
+        except ValueError as fehler:
+            raise HomeAssistantError(f"Reihen gibt es von 1 bis {pakete.REIHEN}") from fehler
+        self.hub.senden(
+            self.ip, "ptReal",
+            {"command": pakete.als_base64(pakete.szene(pakete.CODE_EIGENES_BILD, block, self.sku))},
+        )
+        self._effekt_merken("Blinkmuster")
+
     async def musik_neu_senden(self) -> None:
         """Empfindlichkeit oder Auto-Farbe geaendert: wirkt sofort, wenn gerade ein Musikmodus laeuft."""
         if self.effekt and self.effekt.startswith(PRAEFIX_MUSIK):

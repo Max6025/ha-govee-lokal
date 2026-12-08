@@ -62,6 +62,32 @@
           "description": "Rot, Grün, Blau (0–255); [0, 0, 0] schaltet die Segmente dunkel."
         }
       }
+    },
+    "blinkmuster": {
+      "name": "Blinkmuster",
+      "description": "Lokal: ruhige Grundfarbe, darauf blinken ganze LED-Reihen in einer Farbe (H6022: 11 Reihen).",
+      "fields": {
+        "reihen": {
+          "name": "Reihen",
+          "description": "Nummern der Reihen, gezählt ab 1."
+        },
+        "farbe": {
+          "name": "Blinkfarbe",
+          "description": "Rot, Grün, Blau."
+        },
+        "grundfarbe": {
+          "name": "Grundfarbe",
+          "description": "Farbe der übrigen Lampe."
+        },
+        "grund_helligkeit": {
+          "name": "Helligkeit der Grundfarbe",
+          "description": "In Prozent."
+        },
+        "tempo": {
+          "name": "Tempo",
+          "description": "1 langsam bis 100 schnell."
+        }
+      }
     }
   }
 }
