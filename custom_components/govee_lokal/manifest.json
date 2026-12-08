@@ -1,0 +1,15 @@
+{
+  "domain": "govee_lokal",
+  "name": "Govee Lokal",
+  "codeowners": [
+    "@Max6025"
+  ],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/Max6025/ha-govee-lokal",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/Max6025/ha-govee-lokal/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}

@@ -1,0 +1,66 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Govee-Lampe",
+        "description": "Gefundene Lampen im Netz. Bei der Lampe muss in der Govee-App die „LAN-Steuerung“ eingeschaltet sein.",
+        "data": {
+          "wahl": "Lampe",
+          "ip": "IP-Adresse (nur bei „selbst angeben“)"
+        }
+      }
+    },
+    "error": {
+      "keine_antwort": "Unter dieser Adresse antwortet keine Govee-Lampe.",
+      "ip_fehlt": "Bitte eine IP-Adresse angeben."
+    },
+    "abort": {
+      "already_configured": "Diese Lampe ist schon eingerichtet.",
+      "port_belegt": "UDP-Port 4002 ist belegt. Läuft noch govee2mqtt oder die Integration „Govee lights local“? Bitte erst beenden."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Govee Lokal",
+        "description": "Mit dem API-Schlüssel von Govee kommen Segmentfarben, Musikmodi, eigene Szenen und Schnappschüsse dazu. Alles andere läuft ohne ihn rein lokal.",
+        "data": {
+          "api_key": "Govee-API-Schlüssel (optional)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "number": {
+      "musik_empfindlichkeit": {
+        "name": "Musik-Empfindlichkeit"
+      }
+    },
+    "switch": {
+      "musik_autofarbe": {
+        "name": "Musik: Farben automatisch"
+      }
+    },
+    "button": {
+      "listen_laden": {
+        "name": "Szenenlisten neu laden"
+      }
+    }
+  },
+  "services": {
+    "segmente_setzen": {
+      "name": "Segmente setzen",
+      "description": "Stellt mehrere Segmente der Lampe in einem Befehl auf eine Farbe (braucht den API-Schlüssel).",
+      "fields": {
+        "segmente": {
+          "name": "Segmente",
+          "description": "Nummern der Segmente, gezählt ab 1."
+        },
+        "rgb_color": {
+          "name": "Farbe",
+          "description": "Rot, Grün, Blau (0–255); [0, 0, 0] schaltet die Segmente dunkel."
+        }
+      }
+    }
+  }
+}

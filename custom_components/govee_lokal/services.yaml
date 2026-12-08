@@ -1,0 +1,16 @@
+segmente_setzen:
+  target:
+    entity:
+      integration: govee_lokal
+      domain: light
+  fields:
+    segmente:
+      required: true
+      example: "[1, 2, 3]"
+      selector:
+        object: {}
+    rgb_color:
+      required: true
+      example: "[255, 0, 0]"
+      selector:
+        color_rgb: {}

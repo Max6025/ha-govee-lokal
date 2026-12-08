@@ -1,0 +1,66 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Govee light",
+        "description": "Lights found on the network. “LAN control” must be enabled for the light in the Govee app.",
+        "data": {
+          "wahl": "Light",
+          "ip": "IP address (only for manual entry)"
+        }
+      }
+    },
+    "error": {
+      "keine_antwort": "No Govee light answers at this address.",
+      "ip_fehlt": "Please enter an IP address."
+    },
+    "abort": {
+      "already_configured": "This light is already configured.",
+      "port_belegt": "UDP port 4002 is in use. Is govee2mqtt or “Govee lights local” still running?"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Govee Lokal",
+        "description": "With the Govee API key you also get segment colours, music modes, DIY scenes and snapshots. Everything else works locally without it.",
+        "data": {
+          "api_key": "Govee API key (optional)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "number": {
+      "musik_empfindlichkeit": {
+        "name": "Music sensitivity"
+      }
+    },
+    "switch": {
+      "musik_autofarbe": {
+        "name": "Music: automatic colours"
+      }
+    },
+    "button": {
+      "listen_laden": {
+        "name": "Reload scene lists"
+      }
+    }
+  },
+  "services": {
+    "segmente_setzen": {
+      "name": "Set segments",
+      "description": "Sets several segments of the light to one colour in a single command (needs the API key).",
+      "fields": {
+        "segmente": {
+          "name": "Segments",
+          "description": "Segment numbers, counted from 1."
+        },
+        "rgb_color": {
+          "name": "Colour",
+          "description": "Red, green, blue (0–255); [0, 0, 0] turns the segments dark."
+        }
+      }
+    }
+  }
+}
