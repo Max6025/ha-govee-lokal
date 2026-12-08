@@ -35,6 +35,10 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
     )
 
 
+# Modelle, bei denen Segment 1 unten sitzt und das letzte oben (an der Lampe nachgesehen)
+VON_UNTEN_NACH_OBEN = {"H6022"}
+
+
 def _prozent(hell: int) -> int:
     return max(1, round(hell / 255 * 100))
 
@@ -84,6 +88,8 @@ class Lampe(GoveeEntity, LightEntity):
             "adresse": g.ip,
             "segmente": g.segmente,
             "cloud": "kein API-Schlüssel" if not g.cloud else (g.cloud_fehler or "in Ordnung"),
+            # Kennzahlen der Bewegung der laufenden Szene (Art.Variante je Schicht) - gleiche Zahlen = gleiche Bewegung
+            "bewegung": " + ".join(f"{a}.{v}" for a, v in g.szenen.get(g.effekt or "", {}).get("bewegung", [])) or None,
         }
 
     async def async_turn_on(self, **kwargs: Any) -> None:
@@ -117,7 +123,11 @@ class Segment(GoveeEntity, LightEntity):
         super().__init__(entry, f"segment_{nummer}")
         self.nummer = nummer
         # zweistellig, damit die Liste in Home Assistant in der richtigen Reihenfolge steht (01, 02 ... 15)
-        self._attr_name = f"Segment {nummer:02d}"
+        lage = ""
+        if self.geraet.sku in VON_UNTEN_NACH_OBEN:
+            anzahl = self.geraet.segmente
+            lage = {1: " (ganz unten)", (anzahl + 1) // 2: " (Mitte)", anzahl: " (ganz oben)"}.get(nummer, "")
+        self._attr_name = f"Segment {nummer:02d}{lage}"
         self._hell = 255
 
     @property

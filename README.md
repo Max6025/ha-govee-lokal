@@ -33,6 +33,14 @@ Wechselt die Lampe ihre IP-Adresse, findet die Integration sie über die Suche i
 Der UDP-Port 4002 kann nur von einem Programm belegt werden: govee2mqtt oder die eingebaute Integration
 „Govee lights local“ müssen dafür beendet sein.
 
+## Effektnamen
+
+Fertige Szenen heißen `Kategorie · Name – Farben`, zum Beispiel `Natur · Sunrise – gelb/rosa/orange`, und
+stehen in Govees Reihenfolge der Kategorien. Die Farben liest die Integration aus den Szenendaten
+(`szenenbild.py`); Govee beschreibt die Szenen nirgends. Der bloße Name (`Sunrise`) wird als Effekt
+ebenfalls angenommen. Läuft eine Szene, zeigt das Attribut `bewegung` ihre Bewegungs-Kennzahlen –
+Szenen mit denselben Zahlen bewegen sich gleich und unterscheiden sich in Bild und Farben.
+
 ## Entitäten
 
 - **Licht** (die Lampe): Effekte = Szenen, dazu `Musik: …`, `Eigene: …`, `Schnappschuss: …`.

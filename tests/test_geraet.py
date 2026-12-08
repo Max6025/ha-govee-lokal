@@ -14,7 +14,7 @@ KENNUNG = "AA:BB:CC:DD:EE:FF:11:22"
 IP = "192.0.2.10"
 LICHT = "light.govee_h6022"
 FOREST = "AyYAAQAKAgH/GQG0CgoCyBQF//8AAP//////AP//lP8AFAGWAAAAACMAAg8FAgH/FAH7AAAB+goEBP8AtP8AR///4/8AAAAAAAAAABoAAAABAgH/BQHIFBQC7hQBAP8AAAAAAAAAAA=="
-KATALOG = {"data": {"categories": [{"categoryName": "Natur", "scenes": [
+KATALOG = {"data": {"categories": [{"categoryName": "Natural", "scenes": [
     {"sceneName": "Forest", "lightEffects": [{"sceneCode": 212, "scenceParam": FOREST}]},
     {"sceneName": "Milky\xa0Way", "lightEffects": [{"sceneCode": 42, "scenceParam": ""}]},
 ]}]}}
@@ -115,9 +115,9 @@ async def test_zustand_und_szenen_ohne_schluessel(hass: HomeAssistant, lampe, ai
     assert z.state == "on"
     assert z.attributes["rgb_color"] == (255, 0, 0)
     assert z.attributes["brightness"] == 255
-    assert z.attributes["effect_list"] == ["Forest", "Milky Way"]
+    assert z.attributes["effect_list"] == ["Natur · Forest", "Natur · Milky Way"]
     assert z.attributes["cloud"] == "kein API-Schlüssel"
-    assert hass.states.get("light.govee_h6022_segment_01") is None
+    assert hass.states.get("light.govee_h6022_segment_01_ganz_unten") is None
 
 
 async def test_befehle_gehen_lokal(hass: HomeAssistant, lampe, aioclient_mock, freezer) -> None:
@@ -146,14 +146,18 @@ async def test_befehle_gehen_lokal(hass: HomeAssistant, lampe, aioclient_mock, f
 
 async def test_szene_lokal_und_effekt_endet_bei_fremder_farbe(hass: HomeAssistant, lampe, aioclient_mock, freezer) -> None:
     await _aufbau(hass, aioclient_mock)
-    await hass.services.async_call("light", "turn_on", {"entity_id": LICHT, "effect": "Forest"}, blocking=True)
+    await hass.services.async_call("light", "turn_on", {"entity_id": LICHT, "effect": "Natur · Forest"}, blocking=True)
     cmd, daten = lampe.befehle[-1]
     assert cmd == "ptReal"
     assert daten["command"] == pakete.als_base64(pakete.szene(212, FOREST, "H6022"))
     await _weiter(hass, freezer, 1)
-    assert hass.states.get(LICHT).attributes["effect"] == "Forest"
+    assert hass.states.get(LICHT).attributes["effect"] == "Natur · Forest"
+    # der bloße Name geht auch (fuer Automationen)
+    await hass.services.async_call("light", "turn_on", {"entity_id": LICHT, "effect": "Milky Way"}, blocking=True)
+    assert hass.states.get(LICHT).attributes["effect"] == "Natur · Milky Way"
+    await hass.services.async_call("light", "turn_on", {"entity_id": LICHT, "effect": "Natur · Forest"}, blocking=True)
     await _weiter(hass, freezer, 30)
-    assert hass.states.get(LICHT).attributes["effect"] == "Forest"      # bleibt, solange sich nichts aendert
+    assert hass.states.get(LICHT).attributes["effect"] == "Natur · Forest"      # bleibt, solange sich nichts aendert
     lampe.zustand["color"] = {"r": 1, "g": 2, "b": 3}                       # in der Govee-App eine Farbe gewaehlt
     await _weiter(hass, freezer, 11)
     assert hass.states.get(LICHT).attributes["effect"] is None
@@ -178,10 +182,10 @@ async def test_nicht_erreichbar_und_neue_adresse(hass: HomeAssistant, lampe, aio
 async def test_mit_schluessel_segmente_musik_eigene(hass: HomeAssistant, lampe, aioclient_mock, freezer) -> None:
     await _aufbau(hass, aioclient_mock, schluessel="geheim")
     z = hass.states.get(LICHT)
-    assert z.attributes["effect_list"] == ["Forest", "Milky Way", "Musik: Energic", "Musik: Rhythm", "Eigene: tt", "Schnappschuss: gg"]
+    assert z.attributes["effect_list"] == ["Natur · Forest", "Natur · Milky Way", "Musik: Energic", "Musik: Rhythm", "Eigene: tt", "Schnappschuss: gg"]
     assert z.attributes["segmente"] == 15
     assert z.attributes["cloud"] == "in Ordnung"
-    assert hass.states.get("light.govee_h6022_segment_15") is not None
+    assert hass.states.get("light.govee_h6022_segment_15_ganz_oben") is not None
     assert hass.states.get("light.govee_h6022_segment_16") is None
 
     def letzter():
@@ -214,7 +218,7 @@ async def test_cloud_fehler_wird_gemeldet_lokal_laeuft_weiter(hass: HomeAssistan
     aioclient_mock.clear_requests()
     aioclient_mock.post("https://openapi.api.govee.com/router/api/v1/device/control", status=429, json={})
     with pytest.raises(HomeAssistantError, match="zu viele Befehle"):
-        await hass.services.async_call("light", "turn_on", {"entity_id": "light.govee_h6022_segment_01", "rgb_color": [1, 2, 3]}, blocking=True)
+        await hass.services.async_call("light", "turn_on", {"entity_id": "light.govee_h6022_segment_01_ganz_unten", "rgb_color": [1, 2, 3]}, blocking=True)
     await hass.services.async_call("light", "turn_on", {"entity_id": LICHT, "rgb_color": [9, 9, 9]}, blocking=True)
     assert lampe.befehle[-1][0] == "colorwc"
 
@@ -231,8 +235,8 @@ async def test_start_ohne_internet_nimmt_den_gemerkten_stand(hass: HomeAssistant
     await hass.async_block_till_done()
     z = hass.states.get(LICHT)
     assert z.state == "on"
-    assert "Forest" in z.attributes["effect_list"] and "Eigene: tt" in z.attributes["effect_list"]
-    assert hass.states.get("light.govee_h6022_segment_15") is not None
+    assert "Natur · Forest" in z.attributes["effect_list"] and "Eigene: tt" in z.attributes["effect_list"]
+    assert hass.states.get("light.govee_h6022_segment_15_ganz_oben") is not None
     assert "nicht erreichbar" in z.attributes["cloud"]                  # und es steht da, dass die Cloud fehlt
 
 

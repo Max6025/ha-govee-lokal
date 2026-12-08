@@ -15,7 +15,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.storage import Store
 
-from . import pakete
+from . import pakete, szenenbild
 from .cloud import Cloud, CloudFehler
 from .const import (
     APP_KENNUNG,
@@ -40,6 +40,10 @@ from .lan import LanHub
 _LOGGER = logging.getLogger(__name__)
 
 RGB = tuple[int, int, int]
+
+
+KATALOG_FORMAT = 2              # 2: Effektnamen mit Kategorie und Farben
+KATEGORIEN = {"Natural": "Natur", "Life": "Alltag", "Festival": "Feste", "Sleep": "Schlafen", "Starry Sky": "Sternenhimmel"}
 
 
 def _sauber(name: str) -> str:
@@ -72,7 +76,7 @@ class Geraet:
         self._effekt_bei: tuple[RGB, int] | None = None
         self.segment_farben: dict[int, RGB] = {}
         # Listen
-        self.szenen: dict[str, dict[str, Any]] = {}             # Name -> {"code", "param"}
+        self.szenen: dict[str, dict[str, Any]] = {}             # Anzeigename -> {"code", "param", "name", ...}
         self.musikmodi: dict[str, Any] = {}
         self.eigene: dict[str, Any] = {}
         self.schnappschuesse: dict[str, Any] = {}
@@ -91,6 +95,8 @@ class Geraet:
         alt = await self._speicher.async_load() or {}
         self.szenen = alt.get("szenen", {})
         self._katalog_um = alt.get("katalog_um", 0.0)
+        if alt.get("katalog_format") != KATALOG_FORMAT:
+            self._katalog_um = 0.0          # gemerkter Katalog im alten Format: beim Start neu holen
         self.musikmodi = alt.get("musikmodi", {})
         self.eigene = alt.get("eigene", {})
         self.schnappschuesse = alt.get("schnappschuesse", {})
@@ -102,7 +108,7 @@ class Geraet:
         self._abbau.append(async_track_time_interval(self.hass, self._listen_takt, timedelta(seconds=LISTEN_S)))
         # Beim ersten Mal muessen die Listen da sein, bevor die Entitaeten entstehen (Zahl der Segmente);
         # spaeter reicht der gemerkte Stand, und erneuert wird im Hintergrund.
-        if not self.szenen:
+        if not self.szenen or not self._katalog_um:
             await self.katalog_laden()
         if self.cloud and not self.segmente:
             await self.listen_laden()
@@ -123,6 +129,7 @@ class Geraet:
         return {
             "szenen": self.szenen,
             "katalog_um": self._katalog_um,
+            "katalog_format": KATALOG_FORMAT,
             "musikmodi": self.musikmodi,
             "eigene": self.eigene,
             "schnappschuesse": self.schnappschuesse,
@@ -154,15 +161,28 @@ class Geraet:
                     headers={"AppVersion": APP_VERSION, "User-Agent": APP_KENNUNG},
                 )
                 inhalt = await antwort.json(content_type=None)
+            # Anzeigename: "Kategorie · Name – Farben", in Govees Reihenfolge der Kategorien und
+            # darin nach Namen - so stehen verwandte Szenen beieinander und man sieht, was einen erwartet.
             szenen: dict[str, dict[str, Any]] = {}
             for kategorie in inhalt["data"]["categories"]:
-                for s in kategorie["scenes"]:
+                gruppe = _sauber(kategorie.get("categoryName") or "")
+                gruppe = KATEGORIEN.get(gruppe, gruppe)
+                for s in sorted(kategorie["scenes"], key=lambda x: _sauber(x["sceneName"]).lower()):
                     for e in s.get("lightEffects", [])[:1]:
-                        if e.get("sceneCode"):
-                            szenen[_sauber(s["sceneName"])] = {
-                                "code": int(e["sceneCode"]),
-                                "param": e.get("scenceParam") or "",
-                            }
+                        if not e.get("sceneCode"):
+                            continue
+                        name = _sauber(s["sceneName"])
+                        bild = szenenbild.lesen(e.get("scenceParam") or "")
+                        anzeige = (f"{gruppe} · " if gruppe else "") + name
+                        if bild["farben"]:
+                            anzeige += " – " + "/".join(bild["farben"][:3])
+                        szenen[anzeige] = {
+                            "code": int(e["sceneCode"]),
+                            "param": e.get("scenceParam") or "",
+                            "name": name,
+                            "farben": bild["farben"],
+                            "bewegung": [list(x) for x in bild["bewegung"]],
+                        }
         except Exception as fehler:  # noqa: BLE001 - ohne Katalog laeuft alles andere weiter
             _LOGGER.warning("Szenenkatalog für %s nicht ladbar: %s", self.sku, fehler)
             return False
@@ -205,7 +225,7 @@ class Geraet:
 
     @property
     def effekte(self) -> list[str]:
-        liste = sorted(self.szenen)
+        liste = list(self.szenen)       # in der Reihenfolge des Katalogs: nach Kategorie, darin nach Namen
         liste += [PRAEFIX_MUSIK + n for n in self.musikmodi]
         liste += [PRAEFIX_DIY + n for n in sorted(self.eigene)]
         liste += [PRAEFIX_SCHNAPPSCHUSS + n for n in sorted(self.schnappschuesse)]
@@ -301,6 +321,9 @@ class Geraet:
 
     async def effekt_setzen(self, name: str) -> None:
         """Fertige Szene (lokal) oder Musikmodus / eigene Szene / Schnappschuss (Cloud)."""
+        if name not in self.szenen:
+            # auch der bloße Szenenname gilt ("Sunrise"), damit Automationen nicht an der Anzeige haengen
+            name = next((k for k, v in self.szenen.items() if v.get("name") == name), name)
         if name in self.szenen:
             s = self.szenen[name]
             self.hub.senden(self.ip, "ptReal", {"command": pakete.als_base64(pakete.szene(s["code"], s["param"], self.sku))})
