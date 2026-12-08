@@ -10,6 +10,9 @@ Anmeldung mit dem Govee-Konto. Entstanden für die Govee Table Lamp 2 (H6022).
 | Ein/Aus, Helligkeit, Farbe, Farbtemperatur | lokal (UDP im eigenen Netz) | „LAN-Steuerung“ in der Govee-App |
 | Zustand (auch nach Bedienung per App oder Taste) | lokal, alle 10 s und nach jedem Befehl | – |
 | Fertige Szenen (bei der H6022: 96) | lokal; der Katalog wird einmal geholt und gemerkt | – |
+
+Szenen brauchen je nach Modell eine eigene Kodierung. Hinterlegt sind H6022, H6052, H6061, H6065, H6066,
+H6092, H610A, H6079 und H70C4; alle anderen Modelle bekommen die übliche Form.
 | Segmentfarben | Govees offizielle Schnittstelle | API-Schlüssel |
 | Musikmodi (mit Empfindlichkeit und Auto-Farbe) | Govees offizielle Schnittstelle | API-Schlüssel |
 | Eigene (DIY-)Szenen und Schnappschüsse | Govees offizielle Schnittstelle | API-Schlüssel |
@@ -34,7 +37,7 @@ Der UDP-Port 4002 kann nur von einem Programm belegt werden: govee2mqtt oder die
 
 - **Licht** (die Lampe): Effekte = Szenen, dazu `Musik: …`, `Eigene: …`, `Schnappschuss: …`.
   Attribute `adresse`, `segmente`, `cloud` (Zustand der Cloud-Verbindung).
-- **Licht „Segment 1…n“**: Farbe je Segment. Die Lampe meldet Segmentfarben nicht zurück, gezeigt wird
+- **Licht „Segment 01…n“**: Farbe je Segment. Die Lampe meldet Segmentfarben nicht zurück, gezeigt wird
   der zuletzt gesetzte Stand.
 - **Zahl „Musik-Empfindlichkeit“**, **Schalter „Musik: Farben automatisch“**
 - **Taste „Szenenlisten neu laden“** – nach einer neuen eigenen Szene in der Govee-App.

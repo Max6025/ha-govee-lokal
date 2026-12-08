@@ -1,41 +1,70 @@
 """Die Befehlspakete, die eine Govee-Lampe ueber die LAN-Schnittstelle (ptReal) versteht.
 
-Szenen bestehen aus einem langen Parameterblock, den die Lampe in 20-Byte-Paketen bekommt
-(Kennung 0xa3, laufende Nummer, letzte Zeile 0xff, Pruefbyte = XOR), gefolgt vom Paket mit dem
-Szenen-Code (0x33 0x05 0x04). Format nach wez/govee2mqtt (MIT) und der dort genannten Analyse.
+Eine Szene besteht aus einem Parameterblock, den die Lampe in 20-Byte-Paketen bekommt (Kennung 0xa3,
+laufende Nummer, letzte Zeile 0xff, Pruefbyte = XOR), gefolgt vom Paket mit dem Szenen-Code
+(0x33 0x05 0x04). Je nach Modell muss der Anfang des Parameterblocks umgeschrieben werden - bei der
+H6022 zum Beispiel 0x41 -> 0x58 0x5a. Ohne das nimmt die Lampe den Befehl an und zeigt nichts.
+
+Verfahren und Modelltabelle nach AlgoClaw/Govee (decoded/v1.2) und wez/govee2mqtt (MIT). Geprueft
+gegen die dort veroeffentlichten fertigen Befehle: alle 96 Szenen der H6022 stimmen Byte fuer Byte.
 """
 from __future__ import annotations
 
 import base64
 
+# je Modell: (Anfang des Parameterblocks, der wegfaellt; was stattdessen davor kommt; Anhang am Code-Paket)
+_STANDARD = [("", "02", "")]
+MODELLE: dict[str, list[tuple[str, str, str]]] = {
+    "H6022": [("41", "585a", ""), ("00", "04", "")],
+    "H6052": [("0111", "07", "")],
+    "H6061": [("1200000000", "04", ""), ("120000003f", "04", ""), ("1200001c00", "04", ""), ("1200001000", "04", "")],
+    "H6065": [("12000c000f", "04", "0247"), ("1200000000", "04", "0047")],
+    "H6066": [("1200000000", "04", ""), ("1d", "", "")],
+    "H6092": [("21", "560b", "")],
+    "H610A": [],
+    "H6079": [],
+    "H70C4": [],
+}
+KENNUNG_MEHRZEILER = {"H70C4": 0xA4}
+ERST_EINSCHALTEN = {"H6079", "H6092"}
 
-def _fertig(daten: list[int]) -> bytes:
+
+def _fertig(daten: bytes) -> bytes:
     """Auf 19 Bytes auffuellen und das Pruefbyte anhaengen."""
     pruef = 0
     for b in daten:
         pruef ^= b
-    return bytes(daten + [0] * (19 - len(daten)) + [pruef])
+    return daten + bytes(19 - len(daten)) + bytes([pruef])
 
 
-def szene(code: int, parameter_b64: str = "") -> list[bytes]:
+def szene(code: int, parameter_b64: str = "", sku: str = "") -> list[bytes]:
     """Die Pakete fuer eine Szene: erst der Parameterblock (falls vorhanden), dann der Code."""
     pakete: list[bytes] = []
+    anhang = ""
+    if sku in ERST_EINSCHALTEN:
+        pakete.append(_fertig(bytes([0x33, 0x01, 0x01])))
     if parameter_b64:
-        daten = [0xA3, 0x00, 0x01, 0x00, 0x02]
-        zeilen = 0
-        marke = 1
-        for b in base64.b64decode(parameter_b64):
-            if len(daten) % 19 == 0:
-                zeilen += 1
-                daten.append(0xA3)
-                marke = len(daten)
-                daten.append(zeilen)
-            daten.append(b)
-        daten[marke] = 0xFF             # die letzte Zeile traegt 0xff statt ihrer Nummer
-        daten[3] = zeilen + 1           # Anzahl der Zeilen
-        for i in range(0, len(daten), 19):
-            pakete.append(_fertig(daten[i : i + 19]))
-    pakete.append(_fertig([0x33, 0x05, 0x04, code & 0xFF, (code >> 8) & 0xFF]))
+        block = base64.b64decode(parameter_b64).hex()
+        for weg, dazu, anhang_typ in MODELLE.get(sku, _STANDARD):
+            if block.startswith(weg):
+                block = dazu + block[len(weg):]
+                anhang = anhang_typ
+                break
+        daten = bytes.fromhex(block)
+        zeilen = -(-(len(daten) + 2) // 17)
+        daten = bytes([0x01, zeilen]) + daten
+        kennung = KENNUNG_MEHRZEILER.get(sku, 0xA3)
+        teile = [daten[i : i + 17] for i in range(0, len(daten), 17)]
+        for i, teil in enumerate(teile):
+            pakete.append(_fertig(bytes([kennung, 0xFF if i == len(teile) - 1 else i]) + teil))
+    code_bytes = []
+    rest = int(code)
+    while True:
+        code_bytes.append(rest & 0xFF)
+        rest >>= 8
+        if not rest:
+            break
+    pakete.append(_fertig(bytes([0x33, 0x05, 0x04, *code_bytes]) + bytes.fromhex(anhang)))
     return pakete
 
 

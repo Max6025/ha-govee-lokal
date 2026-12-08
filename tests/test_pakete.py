@@ -1,4 +1,7 @@
 """Die Szenen-Pakete: geprueft gegen das Beispiel aus govee2mqtt (Szene Forest, Code 212)."""
+import json
+import pathlib
+
 from custom_components.govee_lokal import pakete
 
 FOREST = "AyYAAQAKAgH/GQG0CgoCyBQF//8AAP//////AP//lP8AFAGWAAAAACMAAg8FAgH/FAH7AAAB+goEBP8AtP8AR///4/8AAAAAAAAAABoAAAABAgH/BQHIFBQC7hQBAP8AAAAAAAAAAA=="
@@ -18,6 +21,24 @@ def test_szene_mit_parameter():
     p = pakete.szene(212, FOREST)
     assert [x.hex(" ") for x in p] == ERWARTET
     assert all(len(x) == 20 for x in p)
+
+
+def test_h6022_stimmt_mit_den_veroeffentlichten_befehlen():
+    """Die H6022 braucht eine eigene Umschreibung des Parameterblocks (0x41 -> 0x58 0x5a, 0x00 -> 0x04)."""
+    faelle = json.load(open(pathlib.Path(__file__).parent / "h6022_faelle.json"))
+    assert set(faelle) == {"Sunrise", "Rainbow", "typ00"}
+    for fall in faelle.values():
+        assert pakete.als_base64(pakete.szene(fall["code"], fall["param"], "H6022")) == fall["befehle"]
+    # ohne die Modellangabe kaeme ein anderer (bei dieser Lampe wirkungsloser) Befehl heraus
+    s = faelle["Sunrise"]
+    assert pakete.als_base64(pakete.szene(s["code"], s["param"])) != s["befehle"]
+
+
+def test_modell_ohne_vorsatz():
+    # H610A: der Parameterblock geht unveraendert hinaus (erstes Paket a3 00 01 <Zeilen> 0a 02 ...)
+    p = pakete.szene(2381, "CgIkAAAA", "H610A")
+    assert p[0].hex(" ").startswith("a3 ff 01 01 0a 02 24 00 00 00")
+    assert p[-1].hex(" ").startswith("33 05 04 4d 09")
 
 
 def test_szene_nur_code():

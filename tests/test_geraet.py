@@ -117,7 +117,7 @@ async def test_zustand_und_szenen_ohne_schluessel(hass: HomeAssistant, lampe, ai
     assert z.attributes["brightness"] == 255
     assert z.attributes["effect_list"] == ["Forest", "Milky Way"]
     assert z.attributes["cloud"] == "kein API-Schlüssel"
-    assert hass.states.get("light.govee_h6022_segment_1") is None
+    assert hass.states.get("light.govee_h6022_segment_01") is None
 
 
 async def test_befehle_gehen_lokal(hass: HomeAssistant, lampe, aioclient_mock, freezer) -> None:
@@ -149,7 +149,7 @@ async def test_szene_lokal_und_effekt_endet_bei_fremder_farbe(hass: HomeAssistan
     await hass.services.async_call("light", "turn_on", {"entity_id": LICHT, "effect": "Forest"}, blocking=True)
     cmd, daten = lampe.befehle[-1]
     assert cmd == "ptReal"
-    assert daten["command"] == pakete.als_base64(pakete.szene(212, FOREST))
+    assert daten["command"] == pakete.als_base64(pakete.szene(212, FOREST, "H6022"))
     await _weiter(hass, freezer, 1)
     assert hass.states.get(LICHT).attributes["effect"] == "Forest"
     await _weiter(hass, freezer, 30)
@@ -187,15 +187,15 @@ async def test_mit_schluessel_segmente_musik_eigene(hass: HomeAssistant, lampe, 
     def letzter():
         return [c for c in aioclient_mock.mock_calls if str(c[1]).endswith("/device/control")][-1][2]["payload"]
 
-    await hass.services.async_call("light", "turn_on", {"entity_id": "light.govee_h6022_segment_3", "rgb_color": [0, 255, 0]}, blocking=True)
+    await hass.services.async_call("light", "turn_on", {"entity_id": "light.govee_h6022_segment_03", "rgb_color": [0, 255, 0]}, blocking=True)
     assert letzter()["capability"] == {"type": "devices.capabilities.segment_color_setting", "instance": "segmentedColorRgb", "value": {"segment": [2], "rgb": 0x00FF00}}
     assert letzter()["device"] == KENNUNG and letzter()["sku"] == "H6022"
-    assert hass.states.get("light.govee_h6022_segment_3").attributes["rgb_color"] == (0, 255, 0)
+    assert hass.states.get("light.govee_h6022_segment_03").attributes["rgb_color"] == (0, 255, 0)
     await hass.services.async_call(DOMAIN, "segmente_setzen", {"entity_id": LICHT, "segmente": [1, 2, 15], "rgb_color": [255, 0, 255]}, blocking=True)
     assert letzter()["capability"]["value"] == {"segment": [0, 1, 14], "rgb": 0xFF00FF}
-    await hass.services.async_call("light", "turn_off", {"entity_id": "light.govee_h6022_segment_3"}, blocking=True)
+    await hass.services.async_call("light", "turn_off", {"entity_id": "light.govee_h6022_segment_03"}, blocking=True)
     assert letzter()["capability"]["value"] == {"segment": [2], "rgb": 0}
-    assert hass.states.get("light.govee_h6022_segment_3").state == "off"
+    assert hass.states.get("light.govee_h6022_segment_03").state == "off"
 
     await hass.services.async_call("number", "set_value", {"entity_id": "number.govee_h6022_musik_empfindlichkeit", "value": 60}, blocking=True)
     await hass.services.async_call("light", "turn_on", {"entity_id": LICHT, "effect": "Musik: Rhythm"}, blocking=True)
@@ -214,7 +214,7 @@ async def test_cloud_fehler_wird_gemeldet_lokal_laeuft_weiter(hass: HomeAssistan
     aioclient_mock.clear_requests()
     aioclient_mock.post("https://openapi.api.govee.com/router/api/v1/device/control", status=429, json={})
     with pytest.raises(HomeAssistantError, match="zu viele Befehle"):
-        await hass.services.async_call("light", "turn_on", {"entity_id": "light.govee_h6022_segment_1", "rgb_color": [1, 2, 3]}, blocking=True)
+        await hass.services.async_call("light", "turn_on", {"entity_id": "light.govee_h6022_segment_01", "rgb_color": [1, 2, 3]}, blocking=True)
     await hass.services.async_call("light", "turn_on", {"entity_id": LICHT, "rgb_color": [9, 9, 9]}, blocking=True)
     assert lampe.befehle[-1][0] == "colorwc"
 

@@ -303,7 +303,7 @@ class Geraet:
         """Fertige Szene (lokal) oder Musikmodus / eigene Szene / Schnappschuss (Cloud)."""
         if name in self.szenen:
             s = self.szenen[name]
-            self.hub.senden(self.ip, "ptReal", {"command": pakete.als_base64(pakete.szene(s["code"], s["param"]))})
+            self.hub.senden(self.ip, "ptReal", {"command": pakete.als_base64(pakete.szene(s["code"], s["param"], self.sku))})
         elif name.startswith(PRAEFIX_MUSIK) and name[len(PRAEFIX_MUSIK):] in self.musikmodi:
             await self._cloud(
                 "music_setting",

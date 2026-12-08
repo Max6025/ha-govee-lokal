@@ -116,7 +116,8 @@ class Segment(GoveeEntity, LightEntity):
     def __init__(self, entry, nummer: int) -> None:
         super().__init__(entry, f"segment_{nummer}")
         self.nummer = nummer
-        self._attr_name = f"Segment {nummer}"
+        # zweistellig, damit die Liste in Home Assistant in der richtigen Reihenfolge steht (01, 02 ... 15)
+        self._attr_name = f"Segment {nummer:02d}"
         self._hell = 255
 
     @property
