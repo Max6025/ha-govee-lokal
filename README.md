@@ -41,6 +41,10 @@ stehen in Govees Reihenfolge der Kategorien. Die Farben liest die Integration au
 ebenfalls angenommen. Läuft eine Szene, zeigt das Attribut `bewegung` ihre Bewegungs-Kennzahlen –
 Szenen mit denselben Zahlen bewegen sich gleich und unterscheiden sich in Bild und Farben.
 
+Von Szenen mit gleicher Bewegung steht nur eine in der Liste (bevorzugt eine weihnachtliche, sonst die
+erste im Katalog); abschaltbar in den Einstellungen. Die ausgeblendeten nennt das Attribut
+`szenen_ausgeblendet`, sie lassen sich über ihren Namen weiter aufrufen.
+
 ## Entitäten
 
 - **Licht** (die Lampe): Effekte = Szenen, dazu `Musik: …`, `Eigene: …`, `Schnappschuss: …`.

@@ -25,7 +25,8 @@
         "title": "Govee Lokal",
         "description": "Mit dem API-Schlüssel von Govee kommen Segmentfarben, Musikmodi, eigene Szenen und Schnappschüsse dazu. Alles andere läuft ohne ihn rein lokal.",
         "data": {
-          "api_key": "Govee-API-Schlüssel (optional)"
+          "api_key": "Govee-API-Schlüssel (optional)",
+          "ausduennen": "Von Szenen mit gleicher Bewegung nur eine anbieten"
         }
       }
     }

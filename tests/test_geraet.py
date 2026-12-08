@@ -254,3 +254,55 @@ async def test_einrichtung_findet_die_lampe(hass: HomeAssistant, lampe, aioclien
     r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"wahl": "von_hand", "ip": IP})
     assert r["type"] == "abort"
+
+
+def _block(farbe, art, variante):
+    """Ein Szenen-Parameterblock im Format der H6022: eine Schicht, eine Farbgruppe, eine Bewegung."""
+    gruppe = bytes([3, *farbe, 0, 1, 2])
+    schicht = bytes([0x03]) + (len(gruppe) + 1).to_bytes(2, "little") + bytes([1]) + gruppe
+    schicht += bytes([0x32, 0x64, art, 0x00, variante, 0xFF, 0xFF, 0, 0, 0, 0])
+    roh = bytes([0x41, 1, 1, 1, 0x64, 0x00, 0x01]) + len(schicht).to_bytes(2, "little") + schicht
+    return __import__("base64").b64encode(roh).decode()
+
+
+FAMILIEN = {"data": {"categories": [
+    {"categoryName": "Natural", "scenes": [
+        {"sceneName": "Sunrise", "lightEffects": [{"sceneCode": 1, "scenceParam": _block((255, 190, 11), 3, 1)}]},
+        {"sceneName": "Sunset", "lightEffects": [{"sceneCode": 2, "scenceParam": _block((255, 0, 0), 3, 1)}]},
+        {"sceneName": "Aurora", "lightEffects": [{"sceneCode": 3, "scenceParam": _block((0, 255, 0), 6, 1)}]},
+        {"sceneName": "Easter Egg", "lightEffects": [{"sceneCode": 4, "scenceParam": _block((0, 0, 255), 6, 1)}]},
+        {"sceneName": "Fire", "lightEffects": [{"sceneCode": 40, "scenceParam": ""}]},
+        {"sceneName": "Ocean", "lightEffects": [{"sceneCode": 43, "scenceParam": ""}]},
+    ]},
+    {"categoryName": "Festival", "scenes": [
+        {"sceneName": "Christmas Baubles", "lightEffects": [{"sceneCode": 5, "scenceParam": _block((255, 255, 0), 3, 1)}]},
+        {"sceneName": "Candy Cane", "lightEffects": [{"sceneCode": 6, "scenceParam": _block((255, 0, 0), 6, 1)}]},
+        {"sceneName": "Smudge", "lightEffects": [{"sceneCode": 7, "scenceParam": _block((255, 0, 0), 2, 1)}]},
+    ]},
+]}}
+
+
+async def test_gleiche_bewegung_nur_einmal_weihnachtliches_bleibt(hass: HomeAssistant, lampe, aioclient_mock) -> None:
+    aioclient_mock.get("https://app2.govee.com/appsku/v1/light-effect-libraries?sku=H6022", json=FAMILIEN)
+    entry = MockConfigEntry(domain=DOMAIN, title="Govee H6022", unique_id=KENNUNG, data={"geraet": KENNUNG, "ip": IP, "sku": "H6022"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    z = hass.states.get(LICHT)
+    assert z.attributes["effect_list"] == [
+        "Natur · Fire", "Natur · Ocean",                       # eingebaute Szenen bleiben alle
+        "Feste · Candy Cane – rot",                            # Bewegung 6.1: Candy Cane statt Aurora / Easter Egg
+        "Feste · Christmas Baubles – gelb",                    # Bewegung 3.1: Christmas statt Sunrise / Sunset
+        "Feste · Smudge – rot",                                # einzige mit Bewegung 2.1
+    ]
+    assert z.attributes["szenen_ausgeblendet"] == ["Aurora", "Easter Egg", "Sunrise", "Sunset"]
+    # ausgeblendete lassen sich weiter aufrufen
+    await hass.services.async_call("light", "turn_on", {"entity_id": LICHT, "effect": "Sunrise"}, blocking=True)
+    assert lampe.befehle[-1][0] == "ptReal"
+    z = hass.states.get(LICHT)
+    assert z.attributes["effect"] == "Natur · Sunrise – gelb"
+    assert z.attributes["bewegung"] == "3.1"
+    # abgeschaltet: wieder alle
+    hass.config_entries.async_update_entry(entry, options={"api_key": "", "ausduennen": False})
+    await hass.async_block_till_done()
+    assert len(hass.states.get(LICHT).attributes["effect_list"]) == 9

@@ -8,7 +8,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from . import hub_holen
-from .const import CONF_API_KEY, CONF_GERAET, CONF_IP, CONF_SKU, DOMAIN
+from .const import CONF_API_KEY, CONF_AUSDUENNEN, CONF_GERAET, CONF_IP, CONF_SKU, DOMAIN
 from .lan import PortBelegt
 
 CONF_WAHL = "wahl"
@@ -70,12 +70,20 @@ class Einrichtung(ConfigFlow, domain=DOMAIN):
 class Einstellungen(OptionsFlow):
     async def async_step_init(self, user_input=None):
         if user_input is not None:
-            return self.async_create_entry(data={CONF_API_KEY: (user_input.get(CONF_API_KEY) or "").strip()})
+            return self.async_create_entry(
+                data={
+                    CONF_API_KEY: (user_input.get(CONF_API_KEY) or "").strip(),
+                    CONF_AUSDUENNEN: bool(user_input.get(CONF_AUSDUENNEN, True)),
+                }
+            )
         schema = vol.Schema(
             {
                 vol.Optional(
                     CONF_API_KEY, description={"suggested_value": self.config_entry.options.get(CONF_API_KEY, "")}
                 ): selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
+                vol.Required(
+                    CONF_AUSDUENNEN, default=self.config_entry.options.get(CONF_AUSDUENNEN, True)
+                ): selector.BooleanSelector(),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)

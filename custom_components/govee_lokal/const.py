@@ -5,6 +5,7 @@ CONF_GERAET = "geraet"          # Kennung der Lampe (sieht aus wie eine lange MA
 CONF_IP = "ip"
 CONF_SKU = "sku"
 CONF_API_KEY = "api_key"
+CONF_AUSDUENNEN = "ausduennen"   # von Szenen mit gleicher Bewegung nur eine anbieten
 
 PORT_SUCHE = 4001               # dorthin geht die Suche (Multicast)
 PORT_ANTWORT = 4002             # dort antworten die Lampen

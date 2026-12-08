@@ -25,7 +25,8 @@
         "title": "Govee Lokal",
         "description": "With the Govee API key you also get segment colours, music modes, DIY scenes and snapshots. Everything else works locally without it.",
         "data": {
-          "api_key": "Govee API key (optional)"
+          "api_key": "Govee API key (optional)",
+          "ausduennen": "Offer only one of several scenes with the same motion"
         }
       }
     }

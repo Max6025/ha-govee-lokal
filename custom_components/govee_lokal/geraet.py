@@ -22,6 +22,7 @@ from .const import (
     APP_VERSION,
     AUSFALL_NACH,
     CONF_API_KEY,
+    CONF_AUSDUENNEN,
     CONF_GERAET,
     CONF_IP,
     CONF_SKU,
@@ -42,7 +43,9 @@ _LOGGER = logging.getLogger(__name__)
 RGB = tuple[int, int, int]
 
 
-KATALOG_FORMAT = 2              # 2: Effektnamen mit Kategorie und Farben
+KATALOG_FORMAT = 3              # 3: alle Szenen gemerkt, die Auswahl fuer die Liste entsteht beim Start
+# Bei gleicher Bewegung bleibt die weihnachtlichste Szene in der Liste (Max' Wunsch), sonst die erste im Katalog.
+FESTLICH = (("christmas", "santa"), ("candy", "snow", "gingerbread", "winter"))
 KATEGORIEN = {"Natural": "Natur", "Life": "Alltag", "Festival": "Feste", "Sleep": "Schlafen", "Starry Sky": "Sternenhimmel"}
 
 
@@ -76,7 +79,9 @@ class Geraet:
         self._effekt_bei: tuple[RGB, int] | None = None
         self.segment_farben: dict[int, RGB] = {}
         # Listen
-        self.szenen: dict[str, dict[str, Any]] = {}             # Anzeigename -> {"code", "param", "name", ...}
+        self.szenen: dict[str, dict[str, Any]] = {}             # die angebotenen: Anzeigename -> {"code", "param", ...}
+        self.alle_szenen: dict[str, dict[str, Any]] = {}        # der ganze Katalog, auch die ausgeblendeten
+        self.ausduennen = bool(entry.options.get(CONF_AUSDUENNEN, True))
         self.musikmodi: dict[str, Any] = {}
         self.eigene: dict[str, Any] = {}
         self.schnappschuesse: dict[str, Any] = {}
@@ -93,7 +98,8 @@ class Geraet:
     # ---------- Aufbau ----------
     async def starten(self) -> None:
         alt = await self._speicher.async_load() or {}
-        self.szenen = alt.get("szenen", {})
+        self.alle_szenen = alt.get("szenen", {})
+        self._szenen_waehlen()
         self._katalog_um = alt.get("katalog_um", 0.0)
         if alt.get("katalog_format") != KATALOG_FORMAT:
             self._katalog_um = 0.0          # gemerkter Katalog im alten Format: beim Start neu holen
@@ -108,7 +114,7 @@ class Geraet:
         self._abbau.append(async_track_time_interval(self.hass, self._listen_takt, timedelta(seconds=LISTEN_S)))
         # Beim ersten Mal muessen die Listen da sein, bevor die Entitaeten entstehen (Zahl der Segmente);
         # spaeter reicht der gemerkte Stand, und erneuert wird im Hintergrund.
-        if not self.szenen or not self._katalog_um:
+        if not self.alle_szenen or not self._katalog_um:
             await self.katalog_laden()
         if self.cloud and not self.segmente:
             await self.listen_laden()
@@ -127,7 +133,7 @@ class Geraet:
 
     def _zu_speichern(self) -> dict[str, Any]:
         return {
-            "szenen": self.szenen,
+            "szenen": self.alle_szenen,
             "katalog_um": self._katalog_um,
             "katalog_format": KATALOG_FORMAT,
             "musikmodi": self.musikmodi,
@@ -187,11 +193,38 @@ class Geraet:
             _LOGGER.warning("Szenenkatalog für %s nicht ladbar: %s", self.sku, fehler)
             return False
         if szenen:
-            self.szenen = szenen
+            self.alle_szenen = szenen
+            self._szenen_waehlen()
             self._katalog_um = time.time()
             self.sichern()
             self.melden()
         return bool(szenen)
+
+    def _szenen_waehlen(self) -> None:
+        """Aus dem ganzen Katalog die Liste machen: von Szenen mit gleicher Bewegung bleibt eine.
+
+        "Gleiche Bewegung" heisst: dieselben Bewegungsarten in den Schichten - solche Szenen unterscheiden
+        sich nur in Bild und Farben. Szenen ohne lesbare Bewegung (eingebaute wie "Fire", einfache
+        Farbwechsel) bleiben alle. Ausgeblendete lassen sich weiter ueber ihren Namen aufrufen.
+        """
+        if not self.ausduennen:
+            self.szenen = dict(self.alle_szenen)
+            return
+
+        def rang(eintrag: tuple[int, str]) -> tuple[int, int]:
+            stelle, anzeige = eintrag
+            name = str(self.alle_szenen[anzeige].get("name", anzeige)).lower()
+            for stufe, worte in enumerate(FESTLICH):
+                if any(w in name for w in worte):
+                    return (stufe, stelle)
+            return (len(FESTLICH), stelle)
+
+        familien: dict[tuple, list[tuple[int, str]]] = {}
+        for stelle, (anzeige, s) in enumerate(self.alle_szenen.items()):
+            bewegung = tuple(tuple(x) for x in s.get("bewegung") or [])
+            familien.setdefault(bewegung or ("einzeln", anzeige), []).append((stelle, anzeige))
+        bleibt = {min(mitglieder, key=rang)[1] for mitglieder in familien.values()}
+        self.szenen = {a: s for a, s in self.alle_szenen.items() if a in bleibt}
 
     async def listen_laden(self) -> None:
         """Musikmodi, Segmentzahl, eigene Szenen und Schnappschuesse aus der Cloud."""
@@ -321,11 +354,11 @@ class Geraet:
 
     async def effekt_setzen(self, name: str) -> None:
         """Fertige Szene (lokal) oder Musikmodus / eigene Szene / Schnappschuss (Cloud)."""
-        if name not in self.szenen:
+        if name not in self.alle_szenen:
             # auch der bloße Szenenname gilt ("Sunrise"), damit Automationen nicht an der Anzeige haengen
-            name = next((k for k, v in self.szenen.items() if v.get("name") == name), name)
-        if name in self.szenen:
-            s = self.szenen[name]
+            name = next((k for k, v in self.alle_szenen.items() if v.get("name") == name), name)
+        if name in self.alle_szenen:
+            s = self.alle_szenen[name]
             self.hub.senden(self.ip, "ptReal", {"command": pakete.als_base64(pakete.szene(s["code"], s["param"], self.sku))})
         elif name.startswith(PRAEFIX_MUSIK) and name[len(PRAEFIX_MUSIK):] in self.musikmodi:
             await self._cloud(

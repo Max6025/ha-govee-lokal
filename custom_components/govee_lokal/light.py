@@ -89,7 +89,9 @@ class Lampe(GoveeEntity, LightEntity):
             "segmente": g.segmente,
             "cloud": "kein API-Schlüssel" if not g.cloud else (g.cloud_fehler or "in Ordnung"),
             # Kennzahlen der Bewegung der laufenden Szene (Art.Variante je Schicht) - gleiche Zahlen = gleiche Bewegung
-            "bewegung": " + ".join(f"{a}.{v}" for a, v in g.szenen.get(g.effekt or "", {}).get("bewegung", [])) or None,
+            "bewegung": " + ".join(f"{a}.{v}" for a, v in g.alle_szenen.get(g.effekt or "", {}).get("bewegung", [])) or None,
+            # Szenen, die wegen gleicher Bewegung nicht in der Effektliste stehen (ueber den Namen weiter aufrufbar)
+            "szenen_ausgeblendet": sorted(s.get("name", a) for a, s in g.alle_szenen.items() if a not in g.szenen),
         }
 
     async def async_turn_on(self, **kwargs: Any) -> None:
