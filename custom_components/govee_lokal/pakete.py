@@ -21,6 +21,7 @@ MODELLE: dict[str, list[tuple[str, str, str]]] = {
     "H6065": [("12000c000f", "04", "0247"), ("1200000000", "04", "0047")],
     "H6066": [("1200000000", "04", ""), ("1d", "", "")],
     "H6092": [("21", "560b", "")],
+    "H16B0": [],  # BLE-validierter A3-Parameterblock beginnt bereits mit 0x0a.
     "H610A": [],
     "H6079": [],
     "H70C4": [],

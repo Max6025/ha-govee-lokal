@@ -50,3 +50,37 @@ def test_szene_nur_code():
 
 def test_grosser_code():
     assert pakete.szene(8478)[0][3:5] == bytes([8478 & 0xFF, 8478 >> 8])
+
+
+# H16B0: Referenzkatalog und A3/0x0a-Upload aus der hardwaregeprueften BLE-Integration
+# fhaala/ha-govee-led-ble (dev/codex-h16b0, docs/h16b0-development.md).
+H16B0_OCEAN = "CgckUAAAAgIBLS0C0RQUAwAUAwAA/wVk/wh6/gAAgAAAgAABAQD/KwAAAAQCAS0eAwAUFAMAFAU0bP4HX/8GV/4GaP40bP8QAO8AAIAAAQIBAv8tVQIDAQAB//8AABQUAd0UBgf/Wf9hB/9CdxgX/4sA//8AABAA+QAAgAEAAQD/LVACAwEAAf//AAAUFAHdFAYH/1T/agf/QncYF///AACLAP8WAPkAAIABAAEA/ysAAgIBAAH//wAAFBQB8hQFphb/Pv6g/4JA/xaRGBf/EgDyAACAAQECAQL/KwACAgEAAf//AAAUFAHyFAX/Cww+/qD/gkCLAP8YF/8QAPIAAIABAQIBAv8kVQAAAgIBLS0C0RQUAwAUAwh6/gVk/wAA/wAAgAAAgAABAQD/"
+
+
+def test_h16b0_szenen_nur_code():
+    for code, erwartet in [(22, "3305041600"), (10, "3305040a00")]:
+        p = pakete.szene(code, "", "H16B0")
+        assert len(p) == 1
+        assert p[0].hex().startswith(erwartet)
+        assert p[0][5:19] == bytes(14)
+        assert p[0][-1] == 0x33 ^ 0x05 ^ 0x04 ^ code
+
+
+def test_h16b0_ocean():
+    import base64
+    import functools
+    import operator
+
+    roh = base64.b64decode(H16B0_OCEAN)
+    p = pakete.szene(15996, H16B0_OCEAN, "H16B0")
+    upload = p[:-1]
+    assert len(upload) == 18
+    assert all(len(frame) == 20 for frame in p)
+    assert all(frame[-1] == functools.reduce(operator.xor, frame[:-1], 0) for frame in p)
+    assert [frame[:2] for frame in upload] == [bytes([0xa3, i]) for i in range(17)] + [b"\xa3\xff"]
+    inhalt = b"".join(frame[2:19] for frame in upload)
+    assert inhalt[:2] == bytes([1, 18])
+    assert inhalt[2:2 + len(roh)] == roh
+    assert inhalt[2 + len(roh):] == bytes(len(inhalt) - 2 - len(roh))
+    assert p[-1][:5] == bytes.fromhex("3305047c3e")
+    assert p[-1][5:19] == bytes(14)
