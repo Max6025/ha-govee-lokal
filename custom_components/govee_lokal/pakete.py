@@ -24,6 +24,7 @@ MODELLE: dict[str, list[tuple[str, str, str]]] = {
     "H610A": [],
     "H6079": [],
     "H70C4": [],
+    "H16B0": [],
 }
 KENNUNG_MEHRZEILER = {"H70C4": 0xA4}
 ERST_EINSCHALTEN = {"H6079", "H6092"}
